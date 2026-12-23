@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import asyncio
 import json
+import random
 import socket
 import time
 import uuid
@@ -96,6 +97,7 @@ class CopyHostApp:
         self.logs: Deque[Dict[str, Any]] = deque(maxlen=250)
         self.positions: List[Dict[str, Any]] = []
         self.signals_sent = 0
+        self._ticket_targets: Dict[int, List[str]] = {}
         self.lan_ips = get_lan_ips()
         self.port = self.store.get_host_settings()["port"]
         self._monitor_task: Optional[asyncio.Task[None]] = None
@@ -184,28 +186,73 @@ class CopyHostApp:
 
     async def broadcast_signal(self, event: Dict[str, Any], target_slave_id: Optional[str] = None) -> int:
         """Send an OPEN or CLOSE signal tailored with each Slave's own lot/SL/TP/delay config."""
-        sent_count = 0
-        targets = (
-            [(target_slave_id, self.slaves[target_slave_id])]
-            if target_slave_id and target_slave_id in self.slaves
-            else list(self.slaves.items())
-        )
+        action = str(event.get("action", "OPEN")).upper()
+        host_ticket = int(event.get("host_ticket", 0))
+        settings = self.store.get_host_settings()
+        dispatch_mode = settings.get("dispatch_mode", "all")
 
-        if not targets:
-            await self.emit_log("warn", f"Phát hiện {event['action']} {event.get('symbol', '')} nhưng chưa có Slave nào kết nối.")
+        # Build eligible connected targets
+        if target_slave_id:
+            if target_slave_id not in self.slaves:
+                await self.emit_log("warn", f"Slave mục tiêu [{target_slave_id}] đang offline.")
+                return 0
+            eligible = [(target_slave_id, self.slaves[target_slave_id], self.store.get_slave_config(target_slave_id))]
+        else:
+            eligible = []
+            for sid, conn in list(self.slaves.items()):
+                cfg = self.store.get_slave_config(sid)
+                if cfg.get("enabled", True):
+                    eligible.append((sid, conn, cfg))
+
+        if not eligible:
+            await self.emit_log(
+                "warn",
+                f"Phát hiện {action} #{host_ticket} {event.get('symbol', '')} nhưng chưa có Slave nào online & bật Copy.",
+            )
             return 0
 
-        signal_id = uuid.uuid4().hex[:10]
-        for sid, conn in targets:
-            cfg = self.store.get_slave_config(sid)
-            if not target_slave_id and not cfg.get("enabled", True):
-                continue
+        # Select final targets based on action and dispatch mode
+        mode_note = dispatch_mode
+        if target_slave_id:
+            chosen = eligible
+            mode_note = "direct"
+        elif action == "OPEN":
+            if dispatch_mode == "random_one":
+                chosen = random.sample(eligible, 1)
+                mode_note = f"random_one (1/{len(eligible)})"
+            elif dispatch_mode == "random_n":
+                n = max(1, int(settings.get("dispatch_random_count", 1)))
+                k = min(len(eligible), n)
+                chosen = random.sample(eligible, k)
+                mode_note = f"random_n ({k}/{len(eligible)})"
+            else:
+                chosen = eligible
+                mode_note = f"all ({len(eligible)})"
+            if host_ticket:
+                self._ticket_targets[host_ticket] = [sid for sid, _, _ in chosen]
+        elif action == "CLOSE" and host_ticket in self._ticket_targets:
+            mapped_ids = set(self._ticket_targets.pop(host_ticket))
+            chosen = [(sid, conn, self.store.get_slave_config(sid)) for sid, conn in list(self.slaves.items()) if sid in mapped_ids]
+            mode_note = f"matched ({len(chosen)})"
+            if not chosen:
+                await self.emit_log(
+                    "warn",
+                    f"Phát hiện CLOSE #{host_ticket} {event.get('symbol', '')} nhưng Slave giữ lệnh đã offline.",
+                )
+                return 0
+        else:
+            chosen = eligible
+            mode_note = f"all ({len(eligible)})"
 
+        signal_id = uuid.uuid4().hex[:10]
+        sent_names: List[str] = []
+        sent_count = 0
+        for sid, conn, cfg in chosen:
             payload = {
                 "type": "signal",
                 "signal_id": signal_id,
-                "action": event["action"],
-                "host_ticket": event.get("host_ticket", 0),
+                "action": action,
+                "host_ticket": host_ticket,
                 "symbol": event["symbol"],
                 "side": event.get("side", "BUY"),
                 "host_volume": event.get("host_volume", 0.0),
@@ -218,13 +265,15 @@ class CopyHostApp:
             if ok:
                 sent_count += 1
                 self.signals_sent += 1
+                sent_names.append(cfg.get("name") or sid)
 
         if sent_count > 0:
-            action_label = "TEST " + event["action"] if event.get("is_test") else event["action"]
+            action_label = "TEST " + action if event.get("is_test") else action
+            names_txt = ", ".join(sent_names)
             await self.emit_log(
                 "signal",
-                f"Đã gửi {action_label} #{event.get('host_ticket', '-')} {event.get('side', '')} {event.get('symbol', '')} → {sent_count} Slave",
-                {"signal_id": signal_id, "event": event},
+                f"Đã gửi {action_label} #{host_ticket} {event.get('side', '')} {event.get('symbol', '')} [{mode_note}] → [{names_txt}]",
+                {"signal_id": signal_id, "event": event, "targets": [s[0] for s in chosen]},
             )
         return sent_count
 

@@ -3,6 +3,8 @@
   "port": 8000,
   "poll_interval_ms": 150,
   "auth_token": "",
+  "dispatch_mode": "all",
+  "dispatch_random_count": 1,
   "slaves": {
     "01": {
       "name": "Test",

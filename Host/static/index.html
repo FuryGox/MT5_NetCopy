@@ -462,6 +462,18 @@
         <h2 class="panel-title">Cấu hình từng Slave (Lot / SL Point / TP Point / Delay)</h2>
         <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
           <label class="muted" style="font-size:12px;">
+            Gửi lệnh:
+            <select id="host-dispatch-mode">
+              <option value="all">Tất cả Slave</option>
+              <option value="random_one">Random 1 Slave</option>
+              <option value="random_n">Random N Slave</option>
+            </select>
+          </label>
+          <label class="muted" id="wrap-dispatch-n" style="font-size:12px; display:none;">
+            N:
+            <input type="number" id="host-dispatch-n" class="in-ms" min="1" step="1" value="1" />
+          </label>
+          <label class="muted" style="font-size:12px;">
             Poll (ms):
             <input type="number" id="host-poll-ms" class="in-ms" min="50" max="5000" step="50" value="150" />
           </label>
@@ -617,6 +629,13 @@
       $("kpi-signals").textContent = data.signals_sent || 0;
 
       // Host settings (only update if user not typing in them)
+      if (document.activeElement !== $("host-dispatch-mode")) {
+        $("host-dispatch-mode").value = data.settings?.dispatch_mode ?? "all";
+        $("wrap-dispatch-n").style.display = $("host-dispatch-mode").value === "random_n" ? "inline-flex" : "none";
+      }
+      if (document.activeElement !== $("host-dispatch-n")) {
+        $("host-dispatch-n").value = data.settings?.dispatch_random_count ?? 1;
+      }
       if (document.activeElement !== $("host-poll-ms")) {
         $("host-poll-ms").value = data.settings?.poll_interval_ms ?? 150;
       }
@@ -870,11 +889,17 @@
       }
     });
 
+    $("host-dispatch-mode").addEventListener("change", () => {
+      $("wrap-dispatch-n").style.display = $("host-dispatch-mode").value === "random_n" ? "inline-flex" : "none";
+    });
+
     $("btn-save-settings").addEventListener("click", async () => {
       try {
         await apiFetch("/api/settings", {
           method: "PUT",
           body: JSON.stringify({
+            dispatch_mode: $("host-dispatch-mode").value,
+            dispatch_random_count: parseInt($("host-dispatch-n").value, 10) || 1,
             poll_interval_ms: parseInt($("host-poll-ms").value, 10) || 150,
             auth_token: $("host-token").value.trim(),
           }),

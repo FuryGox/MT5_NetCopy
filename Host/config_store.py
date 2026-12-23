@@ -28,6 +28,8 @@ DEFAULT_HOST_CONFIG: Dict[str, Any] = {
     "port": 8000,
     "poll_interval_ms": 150,
     "auth_token": "",
+    "dispatch_mode": "all",         # "all" | "random_one" | "random_n"
+    "dispatch_random_count": 1,     # used when dispatch_mode == "random_n"
     "slaves": {},
 }
 
@@ -102,7 +104,7 @@ class ConfigStore:
                 loaded = json.loads(self.path.read_text(encoding="utf-8"))
                 if isinstance(loaded, dict):
                     merged = deepcopy(DEFAULT_HOST_CONFIG)
-                    for k in ("host", "port", "poll_interval_ms", "auth_token"):
+                    for k in ("host", "port", "poll_interval_ms", "auth_token", "dispatch_mode", "dispatch_random_count"):
                         if k in loaded:
                             merged[k] = loaded[k]
                     slaves = loaded.get("slaves", {})
@@ -127,11 +129,20 @@ class ConfigStore:
 
     def get_host_settings(self) -> Dict[str, Any]:
         with self._lock:
+            mode = str(self._data.get("dispatch_mode", "all")).lower()
+            if mode not in ("all", "random_one", "random_n"):
+                mode = "all"
+            try:
+                rcnt = max(1, int(self._data.get("dispatch_random_count", 1)))
+            except (TypeError, ValueError):
+                rcnt = 1
             return {
                 "host": self._data.get("host", "0.0.0.0"),
                 "port": int(self._data.get("port", 8000)),
                 "poll_interval_ms": int(self._data.get("poll_interval_ms", 150)),
                 "auth_token": str(self._data.get("auth_token", "")),
+                "dispatch_mode": mode,
+                "dispatch_random_count": rcnt,
             }
 
     def update_host_settings(self, updates: Dict[str, Any]) -> Dict[str, Any]:
@@ -143,6 +154,15 @@ class ConfigStore:
                     pass
             if "auth_token" in updates:
                 self._data["auth_token"] = str(updates["auth_token"]).strip()
+            if "dispatch_mode" in updates:
+                mode = str(updates["dispatch_mode"]).lower().strip()
+                if mode in ("all", "random_one", "random_n"):
+                    self._data["dispatch_mode"] = mode
+            if "dispatch_random_count" in updates:
+                try:
+                    self._data["dispatch_random_count"] = max(1, int(float(updates["dispatch_random_count"])))
+                except (TypeError, ValueError):
+                    pass
             self.save()
             return self.get_host_settings()
 

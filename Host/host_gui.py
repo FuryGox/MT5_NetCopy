@@ -205,12 +205,31 @@ class HostGUI:
         hs_box = tk.Frame(sp_hdr, bg=PANEL_ALT)
         hs_box.pack(side="right", padx=10)
         settings = self.app_state.store.get_host_settings()
+
+        tk.Label(hs_box, text="Gửi lệnh:", bg=PANEL_ALT, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        self.var_dispatch_mode = tk.StringVar(value=str(settings.get("dispatch_mode", "all")))
+        self.var_dispatch_mode.trace_add("write", lambda *_a: self._update_dispatch_inputs())
+        self.cmb_dispatch = ttk.Combobox(
+            hs_box,
+            textvariable=self.var_dispatch_mode,
+            values=("all", "random_one", "random_n"),
+            state="readonly",
+            width=11,
+        )
+        self.cmb_dispatch.pack(side="left", padx=(3, 6))
+
+        tk.Label(hs_box, text="N:", bg=PANEL_ALT, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
+        self.var_dispatch_n = tk.StringVar(value=str(settings.get("dispatch_random_count", 1)))
+        self.ent_dispatch_n = ttk.Entry(hs_box, textvariable=self.var_dispatch_n, width=4)
+        self.ent_dispatch_n.pack(side="left", padx=(2, 8))
+        self._update_dispatch_inputs()
+
         tk.Label(hs_box, text="Poll(ms):", bg=PANEL_ALT, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
         self.var_poll = tk.StringVar(value=str(settings.get("poll_interval_ms", 150)))
-        ttk.Entry(hs_box, textvariable=self.var_poll, width=6).pack(side="left", padx=(3, 8))
+        ttk.Entry(hs_box, textvariable=self.var_poll, width=5).pack(side="left", padx=(3, 8))
         tk.Label(hs_box, text="Token:", bg=PANEL_ALT, fg=MUTED, font=("Segoe UI", 8)).pack(side="left")
         self.var_token = tk.StringVar(value=str(settings.get("auth_token", "")))
-        ttk.Entry(hs_box, textvariable=self.var_token, width=10, show="*").pack(side="left", padx=(3, 6))
+        ttk.Entry(hs_box, textvariable=self.var_token, width=8, show="*").pack(side="left", padx=(3, 6))
         ttk.Button(hs_box, text="Lưu Host", command=self._save_host_settings).pack(side="left")
 
         # Treeview of Slaves
@@ -441,17 +460,37 @@ class HostGUI:
         self.root.clipboard_append(primary_ip)
         self.app_state.add_log("info", f"Đã copy Host IP: {primary_ip}")
 
+    def _update_dispatch_inputs(self) -> None:
+        if not hasattr(self, "ent_dispatch_n"):
+            return
+        mode = self.var_dispatch_mode.get()
+        self.ent_dispatch_n.configure(state="normal" if mode == "random_n" else "disabled")
+
     def _save_host_settings(self) -> None:
         try:
-            poll = int(self.var_poll.get())
+            poll = int(self.var_poll.get().strip() or 150)
+            rcnt = max(1, int(float(self.var_dispatch_n.get().strip() or 1)))
         except ValueError:
-            messagebox.showwarning("Lỗi", "Poll (ms) phải là số nguyên.")
+            messagebox.showwarning("Lỗi", "Poll (ms) và N phải là số nguyên.")
             return
-        self.app_state.store.update_host_settings({
+        mode = self.var_dispatch_mode.get().strip() or "all"
+        saved = self.app_state.store.update_host_settings({
             "poll_interval_ms": poll,
             "auth_token": self.var_token.get().strip(),
+            "dispatch_mode": mode,
+            "dispatch_random_count": rcnt,
         })
-        self._schedule(self.app_state.emit_log("info", f"Đã lưu cài đặt Host (poll={poll}ms)."))
+        self.var_dispatch_n.set(str(saved["dispatch_random_count"]))
+        mode_txt = (
+            "Tất cả Slave"
+            if mode == "all"
+            else "Random 1 Slave"
+            if mode == "random_one"
+            else f"Random {saved['dispatch_random_count']} Slave"
+        )
+        self._schedule(
+            self.app_state.emit_log("info", f"Đã lưu cài đặt Host (phân phối={mode_txt}, poll={saved['poll_interval_ms']}ms).")
+        )
 
     def _on_select_slave(self, _event: Any) -> None:
         sel = self.tree_slaves.selection()
