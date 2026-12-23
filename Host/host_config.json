@@ -1,0 +1,22 @@
+{
+  "host": "0.0.0.0",
+  "port": 8000,
+  "poll_interval_ms": 150,
+  "auth_token": "",
+  "slaves": {
+    "01": {
+      "name": "Test",
+      "enabled": true,
+      "lot": 0.01,
+      "sl_points": 0,
+      "tp_points": 0,
+      "delay_mode": "random",
+      "delay_fixed_ms": 200,
+      "delay_min_ms": 100,
+      "delay_max_ms": 800,
+      "symbol_suffix": "",
+      "deviation": 20,
+      "comment": "MT5Copy"
+    }
+  }
+}

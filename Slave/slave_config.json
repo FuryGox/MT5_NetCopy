@@ -1,0 +1,7 @@
+{
+  "host_ip": "192.168.1.84",
+  "port": 8000,
+  "name": "Test",
+  "slave_id": "01",
+  "token": ""
+}

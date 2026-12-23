@@ -1,0 +1,987 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>MT5 Copy Trade — Host Dashboard</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #0b0f14;
+      --panel: #111822;
+      --panel-alt: #161f2c;
+      --border: #223042;
+      --text: #e6edf6;
+      --muted: #8ea0b5;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --green: #22c55e;
+      --green-bg: rgba(34, 197, 94, 0.14);
+      --red: #ef4444;
+      --red-bg: rgba(239, 68, 68, 0.14);
+      --amber: #f59e0b;
+      --amber-bg: rgba(245, 158, 11, 0.14);
+      --radius: 10px;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      font-family: var(--font-sans);
+      background: var(--bg);
+      color: var(--text);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+
+    .app {
+      max-inline-size: 1520px;
+      margin: 0 auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    /* Topbar */
+    .topbar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 16px;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .brand-logo {
+      inline-size: 36px;
+      block-size: 36px;
+      border-radius: 8px;
+      background: linear-gradient(135deg, #0ea5e9, #22c55e);
+      display: grid;
+      place-items: center;
+      font-weight: 800;
+      font-size: 13px;
+      color: #061018;
+      letter-spacing: -0.5px;
+    }
+
+    .brand h1 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 700;
+      letter-spacing: 0.2px;
+    }
+
+    .brand-sub {
+      color: var(--muted);
+      font-size: 12px;
+    }
+
+    .topbar-right {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      white-space: nowrap;
+    }
+
+    .badge.ok { color: var(--green); border-color: rgba(34, 197, 94, 0.4); background: var(--green-bg); }
+    .badge.warn { color: var(--amber); border-color: rgba(245, 158, 11, 0.4); background: var(--amber-bg); }
+    .badge.err { color: var(--red); border-color: rgba(239, 68, 68, 0.4); background: var(--red-bg); }
+    .badge.info { color: var(--accent); border-color: rgba(56, 189, 248, 0.4); background: rgba(56, 189, 248, 0.12); }
+
+    .dot {
+      inline-size: 8px;
+      block-size: 8px;
+      border-radius: 50%;
+      background: currentColor;
+    }
+
+    .lan-box {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 5px 10px;
+      border-radius: 8px;
+      background: #0a121b;
+      border: 1px solid var(--border);
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+
+    .btn {
+      appearance: none;
+      border: 1px solid var(--border);
+      background: var(--panel-alt);
+      color: var(--text);
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+      white-space: nowrap;
+    }
+    .btn:hover { background: #1e2a3b; border-color: #354a63; }
+    .btn:active { transform: translateY(1px); }
+    .btn-primary { background: #0284c7; border-color: #0ea5e9; color: #fff; }
+    .btn-primary:hover { background: #0369a1; }
+    .btn-green { background: #15803d; border-color: #22c55e; color: #fff; }
+    .btn-green:hover { background: #166534; }
+    .btn-red { background: #b91c1c; border-color: #ef4444; color: #fff; }
+    .btn-red:hover { background: #991b1b; }
+    .btn-sm { padding: 4px 9px; font-size: 12px; }
+    .btn-ghost { background: transparent; border-color: transparent; color: var(--muted); }
+    .btn-ghost:hover { color: var(--text); background: var(--panel-alt); }
+
+    /* KPI Strip */
+    .kpi-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 12px;
+    }
+
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 12px 14px;
+    }
+    .kpi-label { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .kpi-value { font-size: 22px; font-weight: 700; margin-top: 4px; font-family: var(--font-mono); }
+    .kpi-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+
+    /* Panels */
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+    }
+
+    .panel-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 11px 16px;
+      border-bottom: 1px solid var(--border);
+      background: var(--panel-alt);
+    }
+
+    .panel-title {
+      margin: 0;
+      font-size: 14px;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .panel-body { padding: 14px 16px; }
+
+    /* Responsive table wrapper (sticky context + container queries) */
+    .table-wrapper {
+      overflow: auto;
+      max-inline-size: 100%;
+      max-block-size: min(520px, 65vh);
+      container-type: inline-size;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: separate;
+      border-spacing: 0;
+      font-size: 13px;
+    }
+
+    thead {
+      position: sticky;
+      inset-block-start: 0;
+      z-index: 2;
+      background: #131c27;
+    }
+
+    th, td {
+      padding: 9px 10px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+
+    thead th {
+      font-size: 11.5px;
+      font-weight: 600;
+      color: var(--muted);
+      text-transform: uppercase;
+      letter-spacing: 0.4px;
+      white-space: nowrap;
+    }
+
+    tbody tr:hover { background: rgba(56, 189, 248, 0.04); }
+    tbody tr.dirty { background: rgba(245, 158, 11, 0.06); }
+
+    tbody th {
+      position: sticky;
+      inset-inline-start: 0;
+      background: var(--panel);
+      z-index: 1;
+      font-weight: 600;
+      min-inline-size: 170px;
+    }
+    tbody tr:hover th { background: #141e2b; }
+
+    @container (width < 760px) {
+      .slave-table, .slave-table thead, .slave-table tbody, .slave-table tr, .slave-table th, .slave-table td {
+        display: block;
+      }
+      .slave-table thead { display: none; }
+      .slave-table tr {
+        margin: 10px;
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+      }
+      .slave-table tbody th {
+        position: static;
+        background: var(--panel-alt);
+      }
+      .slave-table td {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+      }
+      .slave-table td::before {
+        content: attr(data-label);
+        color: var(--muted);
+        font-size: 11.5px;
+        font-weight: 600;
+        text-transform: uppercase;
+      }
+    }
+
+    /* Form Controls */
+    input[type="text"],
+    input[type="number"],
+    input[type="password"],
+    select {
+      background: #0b1119;
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 5px 7px;
+      font-size: 12.5px;
+      font-family: var(--font-mono);
+      outline: none;
+    }
+    input:focus, select:focus { border-color: var(--accent); }
+    .in-num { width: 78px; }
+    .in-ms { width: 64px; }
+    .in-sm { width: 66px; font-family: var(--font-sans); }
+    .in-name { width: 120px; font-family: var(--font-sans); }
+
+    .delay-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .slave-meta {
+      font-size: 11.5px;
+      color: var(--muted);
+      font-family: var(--font-mono);
+      margin-top: 2px;
+    }
+
+    .toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      user-select: none;
+    }
+    .toggle input {
+      accent-color: var(--green);
+      inline-size: 16px;
+      block-size: 16px;
+      cursor: pointer;
+    }
+
+    /* Bottom 2-column layout */
+    .split-grid {
+      display: grid;
+      grid-template-columns: 1.05fr 1fr;
+      gap: 14px;
+    }
+    @media (max-width: 980px) {
+      .split-grid { grid-template-columns: 1fr; }
+    }
+
+    .control-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+
+    .log-list {
+      font-family: var(--font-mono);
+      font-size: 12px;
+      max-block-size: 320px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      padding: 10px 14px;
+    }
+
+    .log-item {
+      display: flex;
+      gap: 8px;
+      padding: 5px 8px;
+      border-radius: 6px;
+      background: #0c131c;
+      border-left: 3px solid var(--border);
+      word-break: break-word;
+    }
+    .log-item.success { border-left-color: var(--green); }
+    .log-item.error { border-left-color: var(--red); background: rgba(239, 68, 68, 0.08); }
+    .log-item.warn { border-left-color: var(--amber); }
+    .log-item.signal { border-left-color: var(--accent); background: rgba(56, 189, 248, 0.08); }
+    .log-time { color: var(--muted); flex-shrink: 0; }
+
+    .empty-state {
+      text-align: center;
+      color: var(--muted);
+      padding: 28px 16px;
+      font-size: 13px;
+    }
+
+    .toast {
+      position: fixed;
+      right: 18px;
+      bottom: 18px;
+      background: #132030;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      font-weight: 600;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.45);
+      opacity: 0;
+      transform: translateY(8px);
+      pointer-events: none;
+      transition: opacity 0.2s, transform 0.2s;
+      z-index: 50;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    .side-buy { color: var(--green); font-weight: 700; }
+    .side-sell { color: var(--red); font-weight: 700; }
+    .mono { font-family: var(--font-mono); }
+    .muted { color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo">MT5</div>
+        <div>
+          <h1>MT5 Copy Trade — Host Dashboard</h1>
+          <div class="brand-sub" id="host-account-line">Đang kết nối Host server...</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span class="badge info" id="badge-mode"><span class="dot"></span>---</span>
+        <span class="badge err" id="badge-ws"><span class="dot"></span>UI Offline</span>
+        <div class="lan-box" title="Nhập IP này vào Slave để kết nối qua mạng LAN">
+          <span class="muted">Host IP:</span>
+          <strong id="host-ip-display">---</strong>
+          <button class="btn btn-sm" id="btn-copy-ip" type="button">Copy</button>
+        </div>
+      </div>
+    </header>
+
+    <section class="kpi-grid">
+      <div class="kpi">
+        <div class="kpi-label">Slave Online</div>
+        <div class="kpi-value" id="kpi-online">0 / 0</div>
+        <div class="kpi-sub">Đang kết nối WebSocket</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Đang bật Copy</div>
+        <div class="kpi-value" id="kpi-enabled">0</div>
+        <div class="kpi-sub">Slave nhận tín hiệu tự động</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Vị thế Host mở</div>
+        <div class="kpi-value" id="kpi-positions">0</div>
+        <div class="kpi-sub">Theo dõi OPEN / CLOSE</div>
+      </div>
+      <div class="kpi">
+        <div class="kpi-label">Tín hiệu đã gửi</div>
+        <div class="kpi-value" id="kpi-signals">0</div>
+        <div class="kpi-sub">Tổng lượt broadcast</div>
+      </div>
+    </section>
+
+    <section class="panel">
+      <div class="panel-header">
+        <h2 class="panel-title">Cấu hình từng Slave (Lot / SL Point / TP Point / Delay)</h2>
+        <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
+          <label class="muted" style="font-size:12px;">
+            Poll (ms):
+            <input type="number" id="host-poll-ms" class="in-ms" min="50" max="5000" step="50" value="150" />
+          </label>
+          <label class="muted" style="font-size:12px;">
+            Token:
+            <input type="password" id="host-token" style="width:110px;" placeholder="(tuỳ chọn)" />
+          </label>
+          <button class="btn btn-sm" id="btn-save-settings" type="button">Lưu Host</button>
+        </div>
+      </div>
+
+      <div tabindex="0" role="region" aria-label="Bảng cấu hình Slave" class="table-wrapper">
+        <table class="slave-table">
+          <thead>
+            <tr>
+              <th>Slave / Trạng thái</th>
+              <th>Copy</th>
+              <th>Lot</th>
+              <th>SL (point)</th>
+              <th>TP (point)</th>
+              <th>Khoảng nghỉ (Delay)</th>
+              <th>Suffix</th>
+              <th>Hành động</th>
+            </tr>
+          </thead>
+          <tbody id="slaves-tbody">
+            <tr>
+              <td colspan="8" class="empty-state">
+                Chưa có Slave nào kết nối. Hãy chạy <code>Slave/slave_client.py</code> và nhập Host IP hiển thị ở góc trên.
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="split-grid">
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Gửi tín hiệu Test &amp; Vị thế Host</h2>
+          <span class="badge info" id="sim-badge" style="display:none;">Simulation Mode</span>
+        </div>
+        <div class="panel-body">
+          <div class="control-row">
+            <input type="text" id="test-symbol" value="EURUSD" style="width:110px;" placeholder="Symbol" />
+            <select id="test-side">
+              <option value="BUY">BUY</option>
+              <option value="SELL">SELL</option>
+            </select>
+            <button class="btn btn-green btn-sm" id="btn-test-open" type="button">Test Gửi Lệnh</button>
+            <button class="btn btn-red btn-sm" id="btn-test-close" type="button">Test Đóng Lệnh</button>
+            <button class="btn btn-primary btn-sm" id="btn-sim-open" type="button" style="display:none;">+ Mở lệnh SIM</button>
+          </div>
+          <div class="muted" style="font-size:12px; margin-bottom:10px;">
+            Ticket test gần nhất: <span class="mono" id="last-test-ticket">-</span>
+          </div>
+
+          <div tabindex="0" role="region" aria-label="Vị thế Host đang mở" class="table-wrapper" style="max-block-size:230px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>Ticket</th>
+                  <th>Symbol</th>
+                  <th>Side</th>
+                  <th>Lot</th>
+                  <th>Open</th>
+                  <th>Profit</th>
+                  <th id="th-sim-act" style="display:none;">SIM</th>
+                </tr>
+              </thead>
+              <tbody id="positions-tbody">
+                <tr><td colspan="7" class="empty-state">Không có vị thế mở.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <div class="panel-header">
+          <h2 class="panel-title">Nhật ký thời gian thực (Live Log)</h2>
+          <button class="btn btn-sm btn-ghost" id="btn-clear-log" type="button">Xóa hiển thị</button>
+        </div>
+        <div class="log-list" id="log-list">
+          <div class="empty-state">Chưa có log.</div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const state = {
+      ws: null,
+      data: null,
+      dirtySlaves: new Set(),
+      focusedSlaveId: null,
+      lastTestTicket: null,
+      clearedLogBefore: 0,
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg) {
+      const el = $("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    async function apiFetch(url, options = {}) {
+      const res = await fetch(url, {
+        headers: { "Content-Type": "application/json" },
+        ...options,
+      });
+      if (!res.ok) {
+        const text = await res.text();
+        throw new Error(text || `HTTP ${res.status}`);
+      }
+      return res.json();
+    }
+
+    function renderHeader(data) {
+      const acc = data.host_account || {};
+      const isSim = acc.mode === "SIMULATION";
+
+      const modeBadge = $("badge-mode");
+      modeBadge.className = "badge " + (acc.connected ? (isSim ? "warn" : "ok") : "err");
+      modeBadge.innerHTML = `<span class="dot"></span>${isSim ? "SIMULATION" : acc.connected ? "MT5 LIVE" : "MT5 DISCONNECTED"}`;
+
+      $("host-account-line").textContent = acc.connected
+        ? `Account: ${acc.login} (${acc.server}) · Balance: ${Number(acc.balance || 0).toFixed(2)} ${acc.currency || "USD"}`
+        : `Chưa kết nối MT5: ${acc.error || "Mở MT5 Terminal và bật Algo Trading"}`;
+
+      const primaryIp = (data.lan_ips && data.lan_ips[0]) || "127.0.0.1";
+      $("host-ip-display").textContent = `${primaryIp}:${data.port}`;
+
+      const onlineCount = (data.slaves || []).filter((s) => s.online).length;
+      const enabledCount = (data.slaves || []).filter((s) => s.config?.enabled).length;
+      $("kpi-online").textContent = `${onlineCount} / ${(data.slaves || []).length}`;
+      $("kpi-enabled").textContent = enabledCount;
+      $("kpi-positions").textContent = (data.positions || []).length;
+      $("kpi-signals").textContent = data.signals_sent || 0;
+
+      // Host settings (only update if user not typing in them)
+      if (document.activeElement !== $("host-poll-ms")) {
+        $("host-poll-ms").value = data.settings?.poll_interval_ms ?? 150;
+      }
+      if (document.activeElement !== $("host-token")) {
+        $("host-token").value = data.settings?.auth_token ?? "";
+      }
+
+      $("sim-badge").style.display = isSim ? "inline-flex" : "none";
+      $("btn-sim-open").style.display = isSim ? "inline-block" : "none";
+      $("th-sim-act").style.display = isSim ? "table-cell" : "none";
+    }
+
+    function updateDelayVisibility(row) {
+      const mode = row.querySelector(".f-delay-mode").value;
+      row.querySelector(".wrap-fixed").style.display = mode === "fixed" ? "inline-flex" : "none";
+      row.querySelector(".wrap-random").style.display = mode === "random" ? "inline-flex" : "none";
+    }
+
+    function buildSlaveRowHtml(s) {
+      const c = s.config || {};
+      const acc = s.account || {};
+      const statusColor = s.online ? "var(--green)" : "var(--muted)";
+      const pingText = s.online && s.ping_ms !== null ? `${s.ping_ms}ms` : "-";
+      const accText = s.online && acc.login ? `#${acc.login} · $${Number(acc.balance || 0).toFixed(0)}` : "Offline";
+
+      return `
+        <tr data-slave-id="${escapeHtml(s.slave_id)}" class="${state.dirtySlaves.has(s.slave_id) ? "dirty" : ""}">
+          <th>
+            <div style="display:flex; align-items:center; gap:6px;">
+              <span class="dot" style="color:${statusColor};"></span>
+              <input type="text" class="in-name f-name" value="${escapeHtml(c.name || s.slave_id)}" title="Tên hiển thị của Slave" />
+            </div>
+            <div class="slave-meta">${escapeHtml(s.slave_id)} ${s.ip ? "· " + escapeHtml(s.ip) : ""}</div>
+            <div class="slave-meta">${escapeHtml(accText)} · ping: ${escapeHtml(pingText)}</div>
+          </th>
+          <td data-label="Copy">
+            <label class="toggle">
+              <input type="checkbox" class="f-enabled" ${c.enabled ? "checked" : ""} />
+              <span class="muted" style="font-size:12px;">${c.enabled ? "Bật" : "Tắt"}</span>
+            </label>
+          </td>
+          <td data-label="Lot">
+            <input type="number" class="in-num f-lot" step="0.01" min="0.01" value="${c.lot ?? 0.01}" />
+          </td>
+          <td data-label="SL (point)">
+            <input type="number" class="in-num f-sl" step="10" min="0" value="${c.sl_points ?? 0}" />
+          </td>
+          <td data-label="TP (point)">
+            <input type="number" class="in-num f-tp" step="10" min="0" value="${c.tp_points ?? 0}" />
+          </td>
+          <td data-label="Delay">
+            <div class="delay-group">
+              <select class="f-delay-mode">
+                <option value="none" ${c.delay_mode === "none" ? "selected" : ""}>Không nghỉ</option>
+                <option value="fixed" ${c.delay_mode === "fixed" ? "selected" : ""}>Cố định</option>
+                <option value="random" ${c.delay_mode === "random" ? "selected" : ""}>Ngẫu nhiên</option>
+              </select>
+              <span class="wrap-fixed" style="display:${c.delay_mode === "fixed" ? "inline-flex" : "none"}; align-items:center; gap:3px;">
+                <input type="number" class="in-ms f-delay-fixed" min="0" step="50" value="${c.delay_fixed_ms ?? 200}" />
+                <span class="muted" style="font-size:11px;">ms</span>
+              </span>
+              <span class="wrap-random" style="display:${c.delay_mode === "random" ? "inline-flex" : "none"}; align-items:center; gap:3px;">
+                <input type="number" class="in-ms f-delay-min" min="0" step="50" value="${c.delay_min_ms ?? 100}" />
+                <span class="muted">-</span>
+                <input type="number" class="in-ms f-delay-max" min="0" step="50" value="${c.delay_max_ms ?? 800}" />
+                <span class="muted" style="font-size:11px;">ms</span>
+              </span>
+            </div>
+          </td>
+          <td data-label="Suffix">
+            <input type="text" class="in-sm f-suffix" placeholder=".m" value="${escapeHtml(c.symbol_suffix || "")}" />
+          </td>
+          <td data-label="Hành động">
+            <div style="display:flex; gap:6px; align-items:center;">
+              <button class="btn btn-primary btn-sm btn-save-slave" type="button">Lưu</button>
+              ${!s.online ? `<button class="btn btn-sm btn-ghost btn-del-slave" type="button" title="Xóa Slave offline">Xóa</button>` : ""}
+            </div>
+          </td>
+        </tr>
+      `;
+    }
+
+    function renderSlaves(slaves) {
+      const tbody = $("slaves-tbody");
+      // Avoid overwriting inputs while user is editing inside a row
+      const activeEl = document.activeElement;
+      const editingRow = activeEl ? activeEl.closest("tr[data-slave-id]") : null;
+      if (editingRow || state.dirtySlaves.size > 0) {
+        // Still update online/ping metadata softly without touching inputs
+        const map = new Map((slaves || []).map((s) => [s.slave_id, s]));
+        tbody.querySelectorAll("tr[data-slave-id]").forEach((row) => {
+          const sid = row.dataset.slaveId;
+          const s = map.get(sid);
+          if (!s) return;
+          const dot = row.querySelector(".dot");
+          if (dot) dot.style.color = s.online ? "var(--green)" : "var(--muted)";
+          const metas = row.querySelectorAll(".slave-meta");
+          if (metas[1]) {
+            const acc = s.account || {};
+            const pingText = s.online && s.ping_ms !== null ? `${s.ping_ms}ms` : "-";
+            const accText = s.online && acc.login ? `#${acc.login} · $${Number(acc.balance || 0).toFixed(0)}` : "Offline";
+            metas[1].textContent = `${accText} · ping: ${pingText}`;
+          }
+        });
+        return;
+      }
+
+      if (!slaves || slaves.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="8" class="empty-state">
+              Chưa có Slave nào kết nối. Hãy chạy <code>Slave/slave_client.py</code> và nhập Host IP hiển thị ở góc trên.
+            </td>
+          </tr>`;
+        return;
+      }
+
+      tbody.innerHTML = slaves.map(buildSlaveRowHtml).join("");
+    }
+
+    function renderPositions(positions, isSim) {
+      const tbody = $("positions-tbody");
+      if (!positions || positions.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="${isSim ? 7 : 6}" class="empty-state">Không có vị thế mở.</td></tr>`;
+        return;
+      }
+      tbody.innerHTML = positions.map((p) => `
+        <tr>
+          <td class="mono">${p.ticket}</td>
+          <td class="mono"><strong>${escapeHtml(p.symbol)}</strong></td>
+          <td class="${p.side === "BUY" ? "side-buy" : "side-sell"}">${escapeHtml(p.side)}</td>
+          <td class="mono">${p.volume}</td>
+          <td class="mono">${p.price_open}</td>
+          <td class="mono" style="color:${p.profit >= 0 ? "var(--green)" : "var(--red)"};">${Number(p.profit).toFixed(2)}</td>
+          ${isSim ? `<td><button class="btn btn-red btn-sm btn-sim-close" data-ticket="${p.ticket}" type="button">Đóng</button></td>` : ""}
+        </tr>
+      `).join("");
+    }
+
+    function renderLogs(logs) {
+      const el = $("log-list");
+      const filtered = (logs || []).filter((l) => (l.timestamp_ms || 0) > state.clearedLogBefore);
+      if (filtered.length === 0) {
+        el.innerHTML = `<div class="empty-state">Chưa có log.</div>`;
+        return;
+      }
+      el.innerHTML = filtered.slice(0, 120).map((l) => `
+        <div class="log-item ${escapeHtml(l.level)}">
+          <span class="log-time">[${escapeHtml(l.time)}]</span>
+          <span>${escapeHtml(l.message)}</span>
+        </div>
+      `).join("");
+    }
+
+    function readRowConfig(row) {
+      return {
+        name: row.querySelector(".f-name").value.trim(),
+        enabled: row.querySelector(".f-enabled").checked,
+        lot: parseFloat(row.querySelector(".f-lot").value) || 0.01,
+        sl_points: parseInt(row.querySelector(".f-sl").value, 10) || 0,
+        tp_points: parseInt(row.querySelector(".f-tp").value, 10) || 0,
+        delay_mode: row.querySelector(".f-delay-mode").value,
+        delay_fixed_ms: parseInt(row.querySelector(".f-delay-fixed").value, 10) || 0,
+        delay_min_ms: parseInt(row.querySelector(".f-delay-min").value, 10) || 0,
+        delay_max_ms: parseInt(row.querySelector(".f-delay-max").value, 10) || 0,
+        symbol_suffix: row.querySelector(".f-suffix").value.trim(),
+      };
+    }
+
+    async function saveSlaveRow(row) {
+      const sid = row.dataset.slaveId;
+      const cfg = readRowConfig(row);
+      try {
+        const res = await apiFetch(`/api/slaves/${encodeURIComponent(sid)}/config`, {
+          method: "PUT",
+          body: JSON.stringify(cfg),
+        });
+        state.dirtySlaves.delete(sid);
+        row.classList.remove("dirty");
+        showToast(res.pushed ? `Đã lưu & đồng bộ xuống ${cfg.name || sid}` : `Đã lưu ${cfg.name || sid} (đang offline)`);
+      } catch (err) {
+        showToast("Lỗi lưu cấu hình: " + err.message);
+      }
+    }
+
+    // Delegated events for Slaves table
+    $("slaves-tbody").addEventListener("input", (e) => {
+      const row = e.target.closest("tr[data-slave-id]");
+      if (!row) return;
+      state.dirtySlaves.add(row.dataset.slaveId);
+      row.classList.add("dirty");
+    });
+
+    $("slaves-tbody").addEventListener("change", (e) => {
+      const row = e.target.closest("tr[data-slave-id]");
+      if (!row) return;
+      if (e.target.classList.contains("f-delay-mode")) {
+        updateDelayVisibility(row);
+      }
+      if (e.target.classList.contains("f-enabled")) {
+        const span = e.target.closest("label")?.querySelector("span");
+        if (span) span.textContent = e.target.checked ? "Bật" : "Tắt";
+      }
+      state.dirtySlaves.add(row.dataset.slaveId);
+      row.classList.add("dirty");
+    });
+
+    $("slaves-tbody").addEventListener("click", async (e) => {
+      const saveBtn = e.target.closest(".btn-save-slave");
+      if (saveBtn) {
+        const row = saveBtn.closest("tr[data-slave-id]");
+        if (row) await saveSlaveRow(row);
+        return;
+      }
+      const delBtn = e.target.closest(".btn-del-slave");
+      if (delBtn) {
+        const row = delBtn.closest("tr[data-slave-id]");
+        const sid = row?.dataset.slaveId;
+        if (!sid) return;
+        try {
+          await apiFetch(`/api/slaves/${encodeURIComponent(sid)}`, { method: "DELETE" });
+          state.dirtySlaves.delete(sid);
+          showToast(`Đã xóa ${sid}`);
+        } catch (err) {
+          showToast("Lỗi xóa: " + err.message);
+        }
+      }
+    });
+
+    // Positions SIM close
+    $("positions-tbody").addEventListener("click", async (e) => {
+      const btn = e.target.closest(".btn-sim-close");
+      if (!btn) return;
+      const ticket = btn.dataset.ticket;
+      try {
+        await apiFetch(`/api/sim/close/${ticket}`, { method: "POST" });
+        showToast(`Đã đóng lệnh SIM #${ticket}`);
+      } catch (err) {
+        showToast("Lỗi: " + err.message);
+      }
+    });
+
+    // Buttons
+    $("btn-copy-ip").addEventListener("click", async () => {
+      const ip = (state.data?.lan_ips && state.data.lan_ips[0]) || "127.0.0.1";
+      try {
+        await navigator.clipboard.writeText(ip);
+        showToast(`Đã copy Host IP: ${ip}`);
+      } catch {
+        showToast(`Host IP: ${ip}`);
+      }
+    });
+
+    $("btn-save-settings").addEventListener("click", async () => {
+      try {
+        await apiFetch("/api/settings", {
+          method: "PUT",
+          body: JSON.stringify({
+            poll_interval_ms: parseInt($("host-poll-ms").value, 10) || 150,
+            auth_token: $("host-token").value.trim(),
+          }),
+        });
+        showToast("Đã lưu cài đặt Host!");
+      } catch (err) {
+        showToast("Lỗi: " + err.message);
+      }
+    });
+
+    $("btn-test-open").addEventListener("click", async () => {
+      try {
+        const res = await apiFetch("/api/test-signal", {
+          method: "POST",
+          body: JSON.stringify({
+            action: "OPEN",
+            symbol: $("test-symbol").value.trim().toUpperCase() || "EURUSD",
+            side: $("test-side").value,
+          }),
+        });
+        state.lastTestTicket = res.host_ticket;
+        $("last-test-ticket").textContent = res.host_ticket;
+        showToast(`Đã gửi Test OPEN #${res.host_ticket} → ${res.sent} Slave`);
+      } catch (err) {
+        showToast("Lỗi: " + err.message);
+      }
+    });
+
+    $("btn-test-close").addEventListener("click", async () => {
+      if (!state.lastTestTicket) {
+        showToast("Hãy bấm 'Test Gửi Lệnh' trước!");
+        return;
+      }
+      try {
+        const res = await apiFetch("/api/test-signal", {
+          method: "POST",
+          body: JSON.stringify({
+            action: "CLOSE",
+            symbol: $("test-symbol").value.trim().toUpperCase() || "EURUSD",
+            side: $("test-side").value,
+            host_ticket: state.lastTestTicket,
+          }),
+        });
+        showToast(`Đã gửi Test CLOSE #${res.host_ticket} → ${res.sent} Slave`);
+      } catch (err) {
+        showToast("Lỗi: " + err.message);
+      }
+    });
+
+    $("btn-sim-open").addEventListener("click", async () => {
+      try {
+        const res = await apiFetch("/api/sim/open", {
+          method: "POST",
+          body: JSON.stringify({
+            symbol: $("test-symbol").value.trim().toUpperCase() || "EURUSD",
+            side: $("test-side").value,
+            volume: 0.01,
+          }),
+        });
+        showToast(`Đã mở lệnh SIM #${res.position.ticket}`);
+      } catch (err) {
+        showToast("Lỗi: " + err.message);
+      }
+    });
+
+    $("btn-clear-log").addEventListener("click", () => {
+      state.clearedLogBefore = Date.now();
+      renderLogs([]);
+    });
+
+    // Live UI WebSocket
+    function connectUI() {
+      const proto = location.protocol === "https:" ? "wss:" : "ws:";
+      const ws = new WebSocket(`${proto}//${location.host}/ws/ui`);
+      state.ws = ws;
+
+      ws.onopen = () => {
+        $("badge-ws").className = "badge ok";
+        $("badge-ws").innerHTML = `<span class="dot"></span>Live Connected`;
+      };
+
+      ws.onclose = () => {
+        $("badge-ws").className = "badge err";
+        $("badge-ws").innerHTML = `<span class="dot"></span>Reconnecting...`;
+        setTimeout(connectUI, 2000);
+      };
+
+      ws.onmessage = (ev) => {
+        try {
+          const msg = JSON.parse(ev.data);
+          if (msg.type === "state") {
+            state.data = msg;
+            renderHeader(msg);
+            renderSlaves(msg.slaves || []);
+            renderPositions(msg.positions || [], msg.host_account?.mode === "SIMULATION");
+            renderLogs(msg.logs || []);
+          } else if (msg.type === "log" && msg.entry && state.data) {
+            state.data.logs = [msg.entry, ...(state.data.logs || [])].slice(0, 250);
+            renderLogs(state.data.logs);
+          }
+        } catch (err) {
+          console.error("WS parse error:", err);
+        }
+      };
+    }
+
+    connectUI();
+  </script>
+</body>
+</html>
