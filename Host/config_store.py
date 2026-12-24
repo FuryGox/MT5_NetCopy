@@ -20,7 +20,7 @@ DEFAULT_SLAVE_CONFIG: Dict[str, Any] = {
     "delay_max_ms": 800,
     "symbol_suffix": "",  # optional suffix for slave broker (e.g. ".m", "c")
     "deviation": 20,      # max slippage in points
-    "comment": "MT5Copy",
+    "comment": "",
 }
 
 DEFAULT_HOST_CONFIG: Dict[str, Any] = {

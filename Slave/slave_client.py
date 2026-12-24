@@ -158,7 +158,7 @@ class SlaveClient:
         tp_points = int(cfg.get("tp_points", 0))
         suffix = str(cfg.get("symbol_suffix", ""))
         deviation = int(cfg.get("deviation", 20))
-        comment = str(cfg.get("comment", "MT5Copy"))
+        comment = str(cfg.get("comment", ""))
 
         if action == "OPEN":
             result = await asyncio.to_thread(

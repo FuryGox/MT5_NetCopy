@@ -126,7 +126,7 @@ class MT5SlaveExecutor:
         tp_points: int = 0,
         symbol_suffix: str = "",
         deviation: int = 20,
-        comment: str = "MT5Copy",
+        comment: str = "",
     ) -> Dict[str, Any]:
         """Execute a market order at current price with SL/TP calculated in points."""
         target_symbol = f"{symbol}{symbol_suffix}" if symbol_suffix else symbol
@@ -266,7 +266,7 @@ class MT5SlaveExecutor:
         side: str,
         symbol_suffix: str = "",
         deviation: int = 20,
-        comment: str = "MT5Copy-Close",
+        comment: str = "",
     ) -> Dict[str, Any]:
         """Close the Slave position mapped to host_ticket."""
         target_symbol = f"{symbol}{symbol_suffix}" if symbol_suffix else symbol
