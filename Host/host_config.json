@@ -27,6 +27,28 @@
       "symbol_suffix": "",
       "deviation": 20,
       "comment": ""
+    },
+    "slave-laptop-bgia3f80": {
+      "name": "LAPTOP-BGIA3F80",
+      "enabled": true,
+      "lot": 0.01,
+      "sl_mode": "fixed",
+      "sl_points": 0,
+      "sl_min_points": 100,
+      "sl_max_points": 300,
+      "sl_step": 10,
+      "tp_mode": "fixed",
+      "tp_points": 0,
+      "tp_min_points": 100,
+      "tp_max_points": 500,
+      "tp_step": 10,
+      "delay_mode": "none",
+      "delay_fixed_ms": 200,
+      "delay_min_ms": 100,
+      "delay_max_ms": 800,
+      "symbol_suffix": "",
+      "deviation": 20,
+      "comment": ""
     }
   }
 }

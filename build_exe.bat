@@ -55,6 +55,7 @@ echo [2/4] Dang build MT5CopyHost.exe...
     --name MT5CopyHost ^
     --paths Host ^
     --add-data "Host\static;static" ^
+    --hidden-import numpy ^
     --hidden-import uvicorn.logging ^
     --hidden-import uvicorn.loops ^
     --hidden-import uvicorn.loops.auto ^
@@ -81,6 +82,7 @@ echo [3/4] Dang build MT5CopySlave.exe...
     --windowed ^
     --name MT5CopySlave ^
     --paths Slave ^
+    --hidden-import numpy ^
     %EXCLUDES% ^
     Slave\slave_gui.py
 if %errorlevel% neq 0 (

@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>MT5Copy Server — Remote Trade Copier</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div id="app">
+    <!-- Auth View -->
+    <main id="auth-view" class="auth-shell" hidden>
+      <section class="auth-card">
+        <header class="auth-header">
+          <div class="brand-mark" aria-hidden="true">MT5</div>
+          <div>
+            <h1>MT5Copy Server</h1>
+            <p class="subtitle">Remote Host &amp; Slave Trade Copier</p>
+          </div>
+        </header>
+
+        <div class="auth-tabs" role="tablist" aria-label="Authentication mode">
+          <button type="button" role="tab" id="tab-login" aria-selected="true" aria-controls="panel-login" class="tab-btn active">Sign In</button>
+          <button type="button" role="tab" id="tab-register" aria-selected="false" aria-controls="panel-register" class="tab-btn">Create Account</button>
+        </div>
+
+        <div id="auth-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+        <!-- Sign In Form -->
+        <section id="panel-login" role="tabpanel" aria-labelledby="tab-login">
+          <form id="login-form" action="/api/auth/login" method="POST" novalidate>
+            <div class="field">
+              <label for="login-email">Email address <span aria-hidden="true">*</span></label>
+              <input id="login-email" name="email" type="email" autocomplete="username" spellcheck="false" enterkeyhint="next" required>
+            </div>
+
+            <div class="field">
+              <label for="login-password">Password <span aria-hidden="true">*</span></label>
+              <div class="password-wrap">
+                <input id="login-password" name="password" type="password" autocomplete="current-password" enterkeyhint="done" required>
+                <button type="button" class="toggle-pw" aria-pressed="false" aria-label="Show password" data-target="login-password">Show</button>
+              </div>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">Sign In</button>
+          </form>
+        </section>
+
+        <!-- Create Account Form -->
+        <section id="panel-register" role="tabpanel" aria-labelledby="tab-register" hidden>
+          <form id="register-form" action="/api/auth/register" method="POST" novalidate>
+            <div class="field">
+              <label for="reg-name">Full name <span aria-hidden="true">*</span></label>
+              <input id="reg-name" name="name" type="text" autocomplete="name" minlength="2" enterkeyhint="next" required>
+            </div>
+
+            <div class="field">
+              <label for="reg-email">Email address <span aria-hidden="true">*</span></label>
+              <input id="reg-email" name="email" type="email" autocomplete="username" spellcheck="false" enterkeyhint="next" required>
+            </div>
+
+            <div class="field">
+              <label for="reg-password">Password <span aria-hidden="true">*</span></label>
+              <div class="password-wrap">
+                <input id="reg-password" name="password" type="password" autocomplete="new-password" minlength="8" aria-describedby="reg-pw-hint" enterkeyhint="done" required>
+                <button type="button" class="toggle-pw" aria-pressed="false" aria-label="Show password" data-target="reg-password">Show</button>
+              </div>
+              <span id="reg-pw-hint" class="hint">At least 8 characters.</span>
+            </div>
+
+            <button type="submit" class="btn btn-primary btn-full">Create Account</button>
+          </form>
+        </section>
+      </section>
+    </main>
+
+    <!-- Dashboard View -->
+    <div id="dashboard-view" class="dash-shell" hidden>
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="brand-mark" aria-hidden="true">MT5</div>
+          <div>
+            <h1>MT5Copy Server</h1>
+            <p class="subtitle">Remote Host &amp; Slave Relay</p>
+          </div>
+        </div>
+        <div class="topbar-right">
+          <span id="ws-pill" class="pill pill-muted">Connecting…</span>
+          <span id="user-badge" class="user-badge"></span>
+          <button type="button" id="logout-btn" class="btn btn-ghost">Sign Out</button>
+        </div>
+      </header>
+
+      <main class="dash-main">
+        <div id="dash-status" class="status-banner" role="status" aria-live="polite" hidden></div>
+
+        <!-- Summary Cards -->
+        <section class="stats-grid" aria-label="Server summary">
+          <article class="stat-card">
+            <span class="stat-label">Total Devices</span>
+            <strong id="stat-total" class="stat-value">0</strong>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Host Devices</span>
+            <strong id="stat-hosts" class="stat-value">0</strong>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Slave Devices</span>
+            <strong id="stat-slaves" class="stat-value">0</strong>
+          </article>
+          <article class="stat-card">
+            <span class="stat-label">Relayed Signals</span>
+            <strong id="stat-signals" class="stat-value">0</strong>
+          </article>
+        </section>
+
+        <!-- Trade Devices Section -->
+        <section class="panel" aria-labelledby="devices-heading">
+          <div class="panel-header">
+            <div>
+              <h2 id="devices-heading">Trade Devices</h2>
+              <p class="panel-sub">Manage Host (master) and Slave (copier) MT5 terminals connected from anywhere.</p>
+            </div>
+            <div class="panel-actions">
+              <button type="button" id="simulate-open-btn" class="btn btn-secondary">Simulate Trade</button>
+              <button type="button" id="add-device-btn" class="btn btn-primary">+ Add Device</button>
+            </div>
+          </div>
+
+          <div tabindex="0" role="region" aria-labelledby="devices-table-caption" class="table-wrapper">
+            <table id="devices-table">
+              <caption id="devices-table-caption" class="visually-hidden">Configured Host and Slave trade devices</caption>
+              <thead>
+                <tr>
+                  <th>Device</th>
+                  <th>Role</th>
+                  <th>Account / Broker</th>
+                  <th>Linked Host &amp; Risk</th>
+                  <th>Status</th>
+                  <th>Token &amp; Actions</th>
+                </tr>
+              </thead>
+              <tbody id="devices-tbody"></tbody>
+            </table>
+          </div>
+          <p id="devices-empty" class="empty-state" hidden>No trade devices yet. Click <strong>+ Add Device</strong> to create a Host or Slave terminal.</p>
+        </section>
+
+        <!-- Remote Connection & Trade Copy Log -->
+        <div class="two-col">
+          <section class="panel" aria-labelledby="trades-heading">
+            <div class="panel-header">
+              <div>
+                <h2 id="trades-heading">Live Trade Copy Log</h2>
+                <p class="panel-sub">Signals received from remote Hosts and delivered to Slaves.</p>
+              </div>
+              <button type="button" id="refresh-trades-btn" class="btn btn-ghost">Refresh</button>
+            </div>
+
+            <div tabindex="0" role="region" aria-labelledby="trades-table-caption" class="table-wrapper">
+              <table id="trades-table">
+                <caption id="trades-table-caption" class="visually-hidden">Recent trade signals and slave deliveries</caption>
+                <thead>
+                  <tr>
+                    <th>Signal</th>
+                    <th>Host</th>
+                    <th>Order</th>
+                    <th>Slaves</th>
+                    <th>Time</th>
+                  </tr>
+                </thead>
+                <tbody id="trades-tbody"></tbody>
+              </table>
+            </div>
+            <p id="trades-empty" class="empty-state" hidden>No trade signals relayed yet.</p>
+          </section>
+
+          <section class="panel" aria-labelledby="remote-guide-heading">
+            <div class="panel-header">
+              <div>
+                <h2 id="remote-guide-heading">Remote Connection Guide</h2>
+                <p class="panel-sub">Connect MT5 EAs or remote scripts from any network.</p>
+              </div>
+            </div>
+            <div class="guide-box">
+              <p><strong>1. WebSocket Relay (Real-time)</strong></p>
+              <code id="ws-url-preview" class="code-block">ws://localhost:3000/ws?token=YOUR_DEVICE_TOKEN</code>
+
+              <p><strong>2. HTTP Host Signal (MQL5 WebRequest)</strong></p>
+              <code id="http-signal-preview" class="code-block">POST /api/copy/signal (Header: X-Device-Token)</code>
+
+              <p><strong>3. HTTP Slave Poll &amp; Ack</strong></p>
+              <code class="code-block">GET /api/copy/poll &rarr; POST /api/copy/ack</code>
+
+              <p class="hint">Tip: Use <strong>Copy Token</strong> on any device row to get its unique authentication key.</p>
+            </div>
+          </section>
+        </div>
+      </main>
+    </div>
+  </div>
+
+  <!-- Add / Edit Device Dialog -->
+  <dialog id="device-dialog" aria-labelledby="device-dialog-title" closedby="any">
+    <h1 id="device-dialog-title">Add Trade Device</h1>
+    <form id="device-form" method="dialog">
+      <input type="hidden" id="dev-id" name="id">
+
+      <div class="form-grid">
+        <div class="field">
+          <label for="dev-name">Device name <span aria-hidden="true">*</span></label>
+          <input id="dev-name" name="name" type="text" required autofocus placeholder="e.g. London VPS Master">
+        </div>
+
+        <div class="field">
+          <label for="dev-role">Role <span aria-hidden="true">*</span></label>
+          <select id="dev-role" name="role" required>
+            <option value="host">Host (Master Sender)</option>
+            <option value="slave">Slave (Remote Copier)</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label for="dev-account">MT5 Account #</label>
+          <input id="dev-account" name="account_number" type="text" inputmode="numeric" placeholder="e.g. 50129481">
+        </div>
+
+        <div class="field">
+          <label for="dev-broker">Broker</label>
+          <input id="dev-broker" name="broker" type="text" placeholder="e.g. ICMarkets-Live">
+        </div>
+      </div>
+
+      <fieldset id="slave-options" class="fieldset-box" hidden>
+        <legend>Slave Copy Settings</legend>
+        <div class="form-grid">
+          <div class="field">
+            <label for="dev-host">Copy from Host</label>
+            <select id="dev-host" name="host_device_id">
+              <option value="">-- Select Host --</option>
+            </select>
+          </div>
+
+          <div class="field">
+            <label for="dev-multiplier">Lot multiplier</label>
+            <input id="dev-multiplier" name="lot_multiplier" type="number" step="0.01" min="0.01" value="1.0">
+          </div>
+
+          <div class="field">
+            <label for="dev-maxlot">Max lot size</label>
+            <input id="dev-maxlot" name="max_lot" type="number" step="0.01" min="0.01" value="100">
+          </div>
+
+          <div class="field">
+            <label for="dev-prefix">Symbol prefix</label>
+            <input id="dev-prefix" name="symbol_prefix" type="text" placeholder="e.g. m.">
+          </div>
+
+          <div class="field">
+            <label for="dev-suffix">Symbol suffix</label>
+            <input id="dev-suffix" name="symbol_suffix" type="text" placeholder="e.g. .pro">
+          </div>
+        </div>
+
+        <div class="checkbox-row">
+          <input id="dev-reverse" name="reverse_copy" type="checkbox">
+          <label for="dev-reverse">Reverse copy (flip BUY &harr; SELL)</label>
+        </div>
+      </fieldset>
+
+      <div class="checkbox-row">
+        <input id="dev-active" name="is_active" type="checkbox" checked>
+        <label for="dev-active">Device active (enabled for copy trading)</label>
+      </div>
+
+      <div id="device-form-error" class="inline-error" role="alert" hidden></div>
+
+      <div class="dialog-actions">
+        <button type="button" id="device-cancel-btn" class="btn btn-ghost">Cancel</button>
+        <button type="submit" id="device-save-btn" class="btn btn-primary">Save Device</button>
+      </div>
+    </form>
+  </dialog>
+
+  <!-- Delete Confirmation Dialog -->
+  <dialog id="delete-dialog" aria-labelledby="delete-dialog-title" closedby="any">
+    <h1 id="delete-dialog-title">Delete Trade Device?</h1>
+    <p id="delete-dialog-desc">Are you sure you want to remove <strong id="delete-device-name"></strong>? Any remote terminal using its token will be disconnected.</p>
+    <form method="dialog" class="dialog-actions">
+      <button type="submit" value="cancel" class="btn btn-ghost" autofocus>Cancel</button>
+      <button type="submit" value="delete" class="btn btn-danger">Delete Device</button>
+    </form>
+  </dialog>
+
+  <!-- Simulate Trade Signal Dialog -->
+  <dialog id="simulate-dialog" aria-labelledby="simulate-dialog-title" closedby="any">
+    <h1 id="simulate-dialog-title">Simulate Host Trade Signal</h1>
+    <form id="simulate-form" method="dialog">
+      <div class="form-grid">
+        <div class="field">
+          <label for="sim-host">Host Device <span aria-hidden="true">*</span></label>
+          <select id="sim-host" name="host_device_id" required autofocus></select>
+        </div>
+        <div class="field">
+          <label for="sim-action">Action</label>
+          <select id="sim-action" name="action">
+            <option value="OPEN">OPEN</option>
+            <option value="MODIFY">MODIFY</option>
+            <option value="CLOSE">CLOSE</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sim-symbol">Symbol</label>
+          <input id="sim-symbol" name="symbol" type="text" value="EURUSD" required>
+        </div>
+        <div class="field">
+          <label for="sim-type">Order Type</label>
+          <select id="sim-type" name="order_type">
+            <option value="BUY">BUY</option>
+            <option value="SELL">SELL</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="sim-volume">Volume (Lots)</label>
+          <input id="sim-volume" name="volume" type="number" step="0.01" min="0.01" value="0.10" required>
+        </div>
+        <div class="field">
+          <label for="sim-price">Price</label>
+          <input id="sim-price" name="price" type="number" step="0.00001" value="1.08500">
+        </div>
+      </div>
+
+      <div id="simulate-error" class="inline-error" role="alert" hidden></div>
+
+      <div class="dialog-actions">
+        <button type="button" id="simulate-cancel-btn" class="btn btn-ghost">Cancel</button>
+        <button type="submit" class="btn btn-primary">Send Signal</button>
+      </div>
+    </form>
+  </dialog>
+
+  <script src="/app.js" defer></script>
+</body>
+</html>
