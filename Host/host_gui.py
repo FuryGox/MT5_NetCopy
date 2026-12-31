@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import sys
 import threading
 import time
 import tkinter as tk
@@ -50,6 +51,16 @@ def format_delay(cfg: Dict[str, Any]) -> str:
     return "Không nghỉ"
 
 
+def format_points(cfg: Dict[str, Any], kind: str) -> str:
+    mode = str(cfg.get(f"{kind}_mode", "fixed")).lower()
+    if mode == "random":
+        lo = cfg.get(f"{kind}_min_points", 0)
+        hi = cfg.get(f"{kind}_max_points", 0)
+        st = cfg.get(f"{kind}_step", 1)
+        return f"{lo}-{hi} (/{st})"
+    return str(cfg.get(f"{kind}_points", 0))
+
+
 class HostGUI:
     def __init__(self, root: tk.Tk, port: int, bind_host: str, simulate: bool) -> None:
         self.root = root
@@ -68,7 +79,7 @@ class HostGUI:
             self.app_state.monitor = MT5HostMonitor(simulate=True)
         self.app_state.port = port
 
-        self.root.title("MT5 Copy Trade — Host Dashboard (Tkinter)")
+        self.root.title("MT5 Copy Trade — Host GUI (BEQ)")
         self.root.geometry("1220x780")
         self.root.minsize(980, 650)
         self.root.configure(bg=BG)
@@ -151,7 +162,7 @@ class HostGUI:
         left.pack(side="left", padx=12, pady=8)
 
         tk.Label(
-            left, text="MT5 Copy Trade — HOST", bg=PANEL, fg=TEXT, font=("Segoe UI", 13, "bold")
+            left, text="MT5 Copy Trade — HOST (BEQ)", bg=PANEL, fg=TEXT, font=("Segoe UI", 13, "bold")
         ).pack(anchor="w")
         self.lbl_account = tk.Label(
             left, text="Đang kết nối MT5...", bg=PANEL, fg=MUTED, font=("Consolas", 9)
@@ -246,11 +257,11 @@ class HostGUI:
             ("account", "Account / Bal", 130),
             ("ping", "Ping", 60),
             ("enabled", "Copy", 55),
-            ("lot", "Lot", 60),
-            ("sl", "SL (pt)", 68),
-            ("tp", "TP (pt)", 68),
-            ("delay", "Delay", 160),
-            ("suffix", "Suffix", 65),
+            ("lot", "Lot", 55),
+            ("sl", "SL (pt)", 110),
+            ("tp", "TP (pt)", 110),
+            ("delay", "Delay", 150),
+            ("suffix", "Suffix", 60),
         ]
         for key, label, width in headings:
             self.tree_slaves.heading(key, text=label)
@@ -278,8 +289,18 @@ class HostGUI:
         self.var_name = tk.StringVar()
         self.var_enabled = tk.BooleanVar(value=True)
         self.var_lot = tk.StringVar(value="0.01")
+        self.var_sl_mode = tk.StringVar(value="fixed")
+        self.var_sl_mode.trace_add("write", lambda *_a: self._update_sl_tp_inputs())
         self.var_sl = tk.StringVar(value="0")
+        self.var_sl_min = tk.StringVar(value="100")
+        self.var_sl_max = tk.StringVar(value="300")
+        self.var_sl_step = tk.StringVar(value="10")
+        self.var_tp_mode = tk.StringVar(value="fixed")
+        self.var_tp_mode.trace_add("write", lambda *_a: self._update_sl_tp_inputs())
         self.var_tp = tk.StringVar(value="0")
+        self.var_tp_min = tk.StringVar(value="100")
+        self.var_tp_max = tk.StringVar(value="500")
+        self.var_tp_step = tk.StringVar(value="10")
         self.var_delay_mode = tk.StringVar(value="none")
         self.var_delay_mode.trace_add("write", lambda *_a: self._update_delay_inputs())
         self.var_delay_fixed = tk.StringVar(value="200")
@@ -296,17 +317,59 @@ class HostGUI:
         tk.Label(editor, text="Lot:", bg=PANEL, fg=MUTED).grid(row=1, column=3, sticky="w")
         ttk.Entry(editor, textvariable=self.var_lot, width=9).grid(row=1, column=4, padx=(4, 12), sticky="w")
 
-        tk.Label(editor, text="SL (point):", bg=PANEL, fg=MUTED).grid(row=1, column=5, sticky="w")
-        ttk.Entry(editor, textvariable=self.var_sl, width=9).grid(row=1, column=6, padx=(4, 12), sticky="w")
+        tk.Label(editor, text="Suffix:", bg=PANEL, fg=MUTED).grid(row=1, column=5, sticky="w")
+        ttk.Entry(editor, textvariable=self.var_suffix, width=8).grid(row=1, column=6, padx=(4, 0), sticky="w")
 
-        tk.Label(editor, text="TP (point):", bg=PANEL, fg=MUTED).grid(row=1, column=7, sticky="w")
-        ttk.Entry(editor, textvariable=self.var_tp, width=9).grid(row=1, column=8, padx=(4, 12), sticky="w")
+        # Row 2: SL config (fixed / random + rounding step)
+        tk.Label(editor, text="SL (pt):", bg=PANEL, fg=MUTED).grid(row=2, column=0, sticky="w", pady=(8, 0))
+        cmb_sl = ttk.Combobox(
+            editor, textvariable=self.var_sl_mode, values=("fixed", "random"), state="readonly", width=10
+        )
+        cmb_sl.grid(row=2, column=1, padx=(4, 12), pady=(8, 0), sticky="w")
+        cmb_sl.bind("<<ComboboxSelected>>", lambda _e: self._update_sl_tp_inputs())
 
-        tk.Label(editor, text="Suffix:", bg=PANEL, fg=MUTED).grid(row=1, column=9, sticky="w")
-        ttk.Entry(editor, textvariable=self.var_suffix, width=8).grid(row=1, column=10, padx=(4, 0), sticky="w")
+        tk.Label(editor, text="Fixed:", bg=PANEL, fg=MUTED).grid(row=2, column=2, sticky="e", pady=(8, 0))
+        self.ent_sl_fixed = ttk.Entry(editor, textvariable=self.var_sl, width=8)
+        self.ent_sl_fixed.grid(row=2, column=3, padx=(4, 12), pady=(8, 0), sticky="w")
 
-        # Row 2: Delay config + Buttons
-        tk.Label(editor, text="Delay:", bg=PANEL, fg=MUTED).grid(row=2, column=0, sticky="w", pady=(8, 0))
+        tk.Label(editor, text="Min:", bg=PANEL, fg=MUTED).grid(row=2, column=4, sticky="e", pady=(8, 0))
+        self.ent_sl_min = ttk.Entry(editor, textvariable=self.var_sl_min, width=8)
+        self.ent_sl_min.grid(row=2, column=5, padx=(4, 12), pady=(8, 0), sticky="w")
+
+        tk.Label(editor, text="Max:", bg=PANEL, fg=MUTED).grid(row=2, column=6, sticky="e", pady=(8, 0))
+        self.ent_sl_max = ttk.Entry(editor, textvariable=self.var_sl_max, width=8)
+        self.ent_sl_max.grid(row=2, column=7, padx=(4, 12), pady=(8, 0), sticky="w")
+
+        tk.Label(editor, text="Làm tròn:", bg=PANEL, fg=MUTED).grid(row=2, column=8, sticky="e", pady=(8, 0))
+        self.ent_sl_step = ttk.Entry(editor, textvariable=self.var_sl_step, width=8)
+        self.ent_sl_step.grid(row=2, column=9, padx=(4, 0), pady=(8, 0), sticky="w")
+
+        # Row 3: TP config (fixed / random + rounding step)
+        tk.Label(editor, text="TP (pt):", bg=PANEL, fg=MUTED).grid(row=3, column=0, sticky="w", pady=(8, 0))
+        cmb_tp = ttk.Combobox(
+            editor, textvariable=self.var_tp_mode, values=("fixed", "random"), state="readonly", width=10
+        )
+        cmb_tp.grid(row=3, column=1, padx=(4, 12), pady=(8, 0), sticky="w")
+        cmb_tp.bind("<<ComboboxSelected>>", lambda _e: self._update_sl_tp_inputs())
+
+        tk.Label(editor, text="Fixed:", bg=PANEL, fg=MUTED).grid(row=3, column=2, sticky="e", pady=(8, 0))
+        self.ent_tp_fixed = ttk.Entry(editor, textvariable=self.var_tp, width=8)
+        self.ent_tp_fixed.grid(row=3, column=3, padx=(4, 12), pady=(8, 0), sticky="w")
+
+        tk.Label(editor, text="Min:", bg=PANEL, fg=MUTED).grid(row=3, column=4, sticky="e", pady=(8, 0))
+        self.ent_tp_min = ttk.Entry(editor, textvariable=self.var_tp_min, width=8)
+        self.ent_tp_min.grid(row=3, column=5, padx=(4, 12), pady=(8, 0), sticky="w")
+
+        tk.Label(editor, text="Max:", bg=PANEL, fg=MUTED).grid(row=3, column=6, sticky="e", pady=(8, 0))
+        self.ent_tp_max = ttk.Entry(editor, textvariable=self.var_tp_max, width=8)
+        self.ent_tp_max.grid(row=3, column=7, padx=(4, 12), pady=(8, 0), sticky="w")
+
+        tk.Label(editor, text="Làm tròn:", bg=PANEL, fg=MUTED).grid(row=3, column=8, sticky="e", pady=(8, 0))
+        self.ent_tp_step = ttk.Entry(editor, textvariable=self.var_tp_step, width=8)
+        self.ent_tp_step.grid(row=3, column=9, padx=(4, 0), pady=(8, 0), sticky="w")
+
+        # Row 4: Delay config + Buttons
+        tk.Label(editor, text="Delay:", bg=PANEL, fg=MUTED).grid(row=4, column=0, sticky="w", pady=(8, 0))
         cmb_delay = ttk.Combobox(
             editor,
             textvariable=self.var_delay_mode,
@@ -314,27 +377,28 @@ class HostGUI:
             state="readonly",
             width=10,
         )
-        cmb_delay.grid(row=2, column=1, padx=(4, 12), pady=(8, 0), sticky="w")
+        cmb_delay.grid(row=4, column=1, padx=(4, 12), pady=(8, 0), sticky="w")
         cmb_delay.bind("<<ComboboxSelected>>", lambda _e: self._update_delay_inputs())
 
-        tk.Label(editor, text="Fixed (ms):", bg=PANEL, fg=MUTED).grid(row=2, column=2, sticky="e", pady=(8, 0))
+        tk.Label(editor, text="Fixed (ms):", bg=PANEL, fg=MUTED).grid(row=4, column=2, sticky="e", pady=(8, 0))
         self.ent_delay_fixed = ttk.Entry(editor, textvariable=self.var_delay_fixed, width=8)
-        self.ent_delay_fixed.grid(row=2, column=3, padx=(4, 12), pady=(8, 0), sticky="w")
+        self.ent_delay_fixed.grid(row=4, column=3, padx=(4, 12), pady=(8, 0), sticky="w")
 
-        tk.Label(editor, text="Min (ms):", bg=PANEL, fg=MUTED).grid(row=2, column=4, sticky="e", pady=(8, 0))
+        tk.Label(editor, text="Min (ms):", bg=PANEL, fg=MUTED).grid(row=4, column=4, sticky="e", pady=(8, 0))
         self.ent_delay_min = ttk.Entry(editor, textvariable=self.var_delay_min, width=8)
-        self.ent_delay_min.grid(row=2, column=5, padx=(4, 12), pady=(8, 0), sticky="w")
+        self.ent_delay_min.grid(row=4, column=5, padx=(4, 12), pady=(8, 0), sticky="w")
 
-        tk.Label(editor, text="Max (ms):", bg=PANEL, fg=MUTED).grid(row=2, column=6, sticky="e", pady=(8, 0))
+        tk.Label(editor, text="Max (ms):", bg=PANEL, fg=MUTED).grid(row=4, column=6, sticky="e", pady=(8, 0))
         self.ent_delay_max = ttk.Entry(editor, textvariable=self.var_delay_max, width=8)
-        self.ent_delay_max.grid(row=2, column=7, padx=(4, 12), pady=(8, 0), sticky="w")
+        self.ent_delay_max.grid(row=4, column=7, padx=(4, 12), pady=(8, 0), sticky="w")
 
         btn_box = tk.Frame(editor, bg=PANEL)
-        btn_box.grid(row=2, column=8, columnspan=3, sticky="e", pady=(8, 0))
+        btn_box.grid(row=4, column=8, columnspan=3, sticky="e", pady=(8, 0))
         ttk.Button(btn_box, text="Lưu & Đồng bộ Slave", style="Primary.TButton", command=self._save_selected_slave).pack(
             side="left", padx=(0, 6)
         )
         ttk.Button(btn_box, text="Xóa (offline)", command=self._delete_selected_slave).pack(side="left")
+        self._update_sl_tp_inputs()
         self._update_delay_inputs()
 
         # ---- Bottom Split: Positions/Test (left) + Live Log (right) ----
@@ -423,6 +487,19 @@ class HostGUI:
         lbl.pack(anchor="w", pady=(2, 0))
         return lbl
 
+    def _update_sl_tp_inputs(self) -> None:
+        if not hasattr(self, "ent_sl_fixed"):
+            return
+        sl_m = self.var_sl_mode.get()
+        self.ent_sl_fixed.configure(state="normal" if sl_m == "fixed" else "disabled")
+        for w in (self.ent_sl_min, self.ent_sl_max, self.ent_sl_step):
+            w.configure(state="normal" if sl_m == "random" else "disabled")
+
+        tp_m = self.var_tp_mode.get()
+        self.ent_tp_fixed.configure(state="normal" if tp_m == "fixed" else "disabled")
+        for w in (self.ent_tp_min, self.ent_tp_max, self.ent_tp_step):
+            w.configure(state="normal" if tp_m == "random" else "disabled")
+
     def _update_delay_inputs(self) -> None:
         if not hasattr(self, "ent_delay_fixed"):
             return
@@ -432,13 +509,17 @@ class HostGUI:
         self.ent_delay_max.configure(state="normal" if mode == "random" else "disabled")
 
     def _start_server(self) -> None:
-        config = uvicorn.Config(
-            host_server.app,
-            host=self.bind_host,
-            port=self.port,
-            log_level="warning",
-            access_log=False,
-        )
+        uvicorn_kwargs: Dict[str, Any] = {
+            "host": self.bind_host,
+            "port": self.port,
+            "log_level": "warning",
+            "access_log": False,
+        }
+        # In PyInstaller --windowed mode, sys.stdout/sys.stderr are None,
+        # which breaks uvicorn's default log formatter (isatty check).
+        if sys.stdout is None or sys.stderr is None:
+            uvicorn_kwargs["log_config"] = None
+        config = uvicorn.Config(host_server.app, **uvicorn_kwargs)
         self._server = uvicorn.Server(config)
 
         def _run() -> None:
@@ -508,13 +589,22 @@ class HostGUI:
         self.var_name.set(cfg.get("name", sid))
         self.var_enabled.set(bool(cfg.get("enabled", True)))
         self.var_lot.set(str(cfg.get("lot", 0.01)))
+        self.var_sl_mode.set(cfg.get("sl_mode", "fixed"))
         self.var_sl.set(str(cfg.get("sl_points", 0)))
+        self.var_sl_min.set(str(cfg.get("sl_min_points", 100)))
+        self.var_sl_max.set(str(cfg.get("sl_max_points", 300)))
+        self.var_sl_step.set(str(cfg.get("sl_step", 10)))
+        self.var_tp_mode.set(cfg.get("tp_mode", "fixed"))
         self.var_tp.set(str(cfg.get("tp_points", 0)))
+        self.var_tp_min.set(str(cfg.get("tp_min_points", 100)))
+        self.var_tp_max.set(str(cfg.get("tp_max_points", 500)))
+        self.var_tp_step.set(str(cfg.get("tp_step", 10)))
         self.var_delay_mode.set(cfg.get("delay_mode", "none"))
         self.var_delay_fixed.set(str(cfg.get("delay_fixed_ms", 200)))
         self.var_delay_min.set(str(cfg.get("delay_min_ms", 100)))
         self.var_delay_max.set(str(cfg.get("delay_max_ms", 800)))
         self.var_suffix.set(cfg.get("symbol_suffix", ""))
+        self._update_sl_tp_inputs()
         self._update_delay_inputs()
 
     def _save_selected_slave(self) -> None:
@@ -527,8 +617,16 @@ class HostGUI:
                 "name": self.var_name.get().strip() or sid,
                 "enabled": bool(self.var_enabled.get()),
                 "lot": float(self.var_lot.get().strip() or 0.01),
+                "sl_mode": self.var_sl_mode.get().strip() or "fixed",
                 "sl_points": int(float(self.var_sl.get().strip() or 0)),
+                "sl_min_points": int(float(self.var_sl_min.get().strip() or 0)),
+                "sl_max_points": int(float(self.var_sl_max.get().strip() or 0)),
+                "sl_step": max(1, int(float(self.var_sl_step.get().strip() or 1))),
+                "tp_mode": self.var_tp_mode.get().strip() or "fixed",
                 "tp_points": int(float(self.var_tp.get().strip() or 0)),
+                "tp_min_points": int(float(self.var_tp_min.get().strip() or 0)),
+                "tp_max_points": int(float(self.var_tp_max.get().strip() or 0)),
+                "tp_step": max(1, int(float(self.var_tp_step.get().strip() or 1))),
                 "delay_mode": self.var_delay_mode.get().strip() or "none",
                 "delay_fixed_ms": int(float(self.var_delay_fixed.get().strip() or 0)),
                 "delay_min_ms": int(float(self.var_delay_min.get().strip() or 0)),
@@ -541,6 +639,14 @@ class HostGUI:
 
         cfg = self.app_state.store.update_slave_config(sid, updates)
         # Keep editor normalized values in sync (e.g. if max < min)
+        self.var_sl.set(str(cfg["sl_points"]))
+        self.var_sl_min.set(str(cfg["sl_min_points"]))
+        self.var_sl_max.set(str(cfg["sl_max_points"]))
+        self.var_sl_step.set(str(cfg["sl_step"]))
+        self.var_tp.set(str(cfg["tp_points"]))
+        self.var_tp_min.set(str(cfg["tp_min_points"]))
+        self.var_tp_max.set(str(cfg["tp_max_points"]))
+        self.var_tp_step.set(str(cfg["tp_step"]))
         self.var_delay_fixed.set(str(cfg["delay_fixed_ms"]))
         self.var_delay_min.set(str(cfg["delay_min_ms"]))
         self.var_delay_max.set(str(cfg["delay_max_ms"]))
@@ -550,7 +656,7 @@ class HostGUI:
             note = "đã đồng bộ xuống Slave" if pushed else "đã lưu (Slave offline)"
             await self.app_state.emit_log(
                 "success",
-                f"Cấu hình [{cfg['name']}]: Lot={cfg['lot']}, SL={cfg['sl_points']}pt, TP={cfg['tp_points']}pt, Delay={format_delay(cfg)} ({note}).",
+                f"Cấu hình [{cfg['name']}]: Lot={cfg['lot']}, SL={format_points(cfg, 'sl')}pt, TP={format_points(cfg, 'tp')}pt, Delay={format_delay(cfg)} ({note}).",
             )
 
         self._schedule(_push_and_log())
@@ -662,8 +768,8 @@ class HostGUI:
                     f"{s['ping_ms']}ms" if s.get("ping_ms") is not None else "-",
                     "BẬT" if cfg.get("enabled", True) else "TẮT",
                     cfg.get("lot", 0.01),
-                    cfg.get("sl_points", 0),
-                    cfg.get("tp_points", 0),
+                    format_points(cfg, "sl"),
+                    format_points(cfg, "tp"),
                     format_delay(cfg),
                     cfg.get("symbol_suffix", ""),
                 )

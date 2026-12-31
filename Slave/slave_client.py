@@ -14,6 +14,7 @@ import asyncio
 import json
 import random
 import socket
+import sys
 import time
 from pathlib import Path
 from typing import Any, Dict
@@ -22,7 +23,11 @@ import websockets
 
 from mt5_executor import MT5SlaveExecutor
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = (
+    Path(sys.executable).resolve().parent
+    if getattr(sys, "frozen", False)
+    else Path(__file__).resolve().parent
+)
 CONFIG_PATH = BASE_DIR / "slave_config.json"
 
 
@@ -119,6 +124,56 @@ def compute_delay_ms(cfg: Dict[str, Any]) -> int:
     return 0
 
 
+def _resolve_points(mode: str, fixed_val: int, min_val: int, max_val: int, step: int) -> int:
+    """Resolve SL/TP points as either fixed or random within [min_val, max_val] rounded to step."""
+    if str(mode).lower() != "random":
+        return max(0, int(fixed_val))
+    lo = max(0, int(min_val))
+    hi = max(lo, int(max_val))
+    st = max(1, int(step))
+    raw = random.randint(lo, hi)
+    if st > 1:
+        rounded = int(round(raw / st) * st)
+        if rounded < lo:
+            ceil_val = ((lo + st - 1) // st) * st
+            rounded = ceil_val if ceil_val <= hi else lo
+        elif rounded > hi:
+            floor_val = (hi // st) * st
+            rounded = floor_val if floor_val >= lo else hi
+        return max(0, rounded)
+    return raw
+
+
+def compute_sl_tp_points(cfg: Dict[str, Any]) -> tuple[int, int]:
+    """Compute (sl_points, tp_points) from Host-pushed Slave config."""
+    sl_pts = _resolve_points(
+        cfg.get("sl_mode", "fixed"),
+        cfg.get("sl_points", 0),
+        cfg.get("sl_min_points", 0),
+        cfg.get("sl_max_points", 0),
+        cfg.get("sl_step", 1),
+    )
+    tp_pts = _resolve_points(
+        cfg.get("tp_mode", "fixed"),
+        cfg.get("tp_points", 0),
+        cfg.get("tp_min_points", 0),
+        cfg.get("tp_max_points", 0),
+        cfg.get("tp_step", 1),
+    )
+    return sl_pts, tp_pts
+
+
+def format_points_desc(cfg: Dict[str, Any], kind: str) -> str:
+    """Format SL or TP config summary for display."""
+    mode = str(cfg.get(f"{kind}_mode", "fixed")).lower()
+    if mode == "random":
+        lo = cfg.get(f"{kind}_min_points", 0)
+        hi = cfg.get(f"{kind}_max_points", 0)
+        st = cfg.get(f"{kind}_step", 1)
+        return f"random {lo}-{hi}pt (bước {st})"
+    return f"{cfg.get(f'{kind}_points', 0)}pt"
+
+
 def ts() -> str:
     return time.strftime("%H:%M:%S")
 
@@ -154,8 +209,7 @@ class SlaveClient:
             await asyncio.sleep(delay_ms / 1000.0)
 
         lot = float(cfg.get("lot", 0.01))
-        sl_points = int(cfg.get("sl_points", 0))
-        tp_points = int(cfg.get("tp_points", 0))
+        sl_points, tp_points = compute_sl_tp_points(cfg)
         suffix = str(cfg.get("symbol_suffix", ""))
         deviation = int(cfg.get("deviation", 20))
         comment = str(cfg.get("comment", ""))
@@ -301,7 +355,7 @@ class SlaveClient:
             delay_txt = "không nghỉ (0ms)"
         print(
             f"    Copy={'BẬT' if cfg.get('enabled', True) else 'TẮT'} | "
-            f"Lot={cfg.get('lot')} | SL={cfg.get('sl_points')}pt | TP={cfg.get('tp_points')}pt | "
+            f"Lot={cfg.get('lot')} | SL={format_points_desc(cfg, 'sl')} | TP={format_points_desc(cfg, 'tp')} | "
             f"Delay={delay_txt} | Suffix='{cfg.get('symbol_suffix', '')}'"
         )
 

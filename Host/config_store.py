@@ -12,8 +12,16 @@ DEFAULT_SLAVE_CONFIG: Dict[str, Any] = {
     "name": "",
     "enabled": True,
     "lot": 0.01,
-    "sl_points": 0,       # 0 = no SL
-    "tp_points": 0,       # 0 = no TP
+    "sl_mode": "fixed",   # "fixed" | "random"
+    "sl_points": 0,       # 0 = no SL (used when sl_mode == "fixed")
+    "sl_min_points": 100,
+    "sl_max_points": 300,
+    "sl_step": 10,        # rounding step in points
+    "tp_mode": "fixed",   # "fixed" | "random"
+    "tp_points": 0,       # 0 = no TP (used when tp_mode == "fixed")
+    "tp_min_points": 100,
+    "tp_max_points": 500,
+    "tp_step": 10,        # rounding step in points
     "delay_mode": "none", # "none" | "fixed" | "random"
     "delay_fixed_ms": 200,
     "delay_min_ms": 100,
@@ -60,10 +68,35 @@ def sanitize_slave_config(raw: Dict[str, Any], fallback: Dict[str, Any] | None =
         base["enabled"] = bool(raw["enabled"])
     if "lot" in raw:
         base["lot"] = round(_to_float(raw["lot"], base["lot"], 0.01), 4)
+    if "sl_mode" in raw:
+        mode = str(raw["sl_mode"]).lower().strip()
+        if mode in ("fixed", "random"):
+            base["sl_mode"] = mode
     if "sl_points" in raw:
         base["sl_points"] = _to_int(raw["sl_points"], base["sl_points"], 0)
+    if "sl_min_points" in raw:
+        base["sl_min_points"] = _to_int(raw["sl_min_points"], base["sl_min_points"], 0)
+    if "sl_max_points" in raw:
+        base["sl_max_points"] = _to_int(raw["sl_max_points"], base["sl_max_points"], 0)
+    if base["sl_max_points"] < base["sl_min_points"]:
+        base["sl_max_points"] = base["sl_min_points"]
+    if "sl_step" in raw:
+        base["sl_step"] = _to_int(raw["sl_step"], base["sl_step"], 1)
+
+    if "tp_mode" in raw:
+        mode = str(raw["tp_mode"]).lower().strip()
+        if mode in ("fixed", "random"):
+            base["tp_mode"] = mode
     if "tp_points" in raw:
         base["tp_points"] = _to_int(raw["tp_points"], base["tp_points"], 0)
+    if "tp_min_points" in raw:
+        base["tp_min_points"] = _to_int(raw["tp_min_points"], base["tp_min_points"], 0)
+    if "tp_max_points" in raw:
+        base["tp_max_points"] = _to_int(raw["tp_max_points"], base["tp_max_points"], 0)
+    if base["tp_max_points"] < base["tp_min_points"]:
+        base["tp_max_points"] = base["tp_min_points"]
+    if "tp_step" in raw:
+        base["tp_step"] = _to_int(raw["tp_step"], base["tp_step"], 1)
     if "delay_mode" in raw:
         mode = str(raw["delay_mode"]).lower().strip()
         if mode in ("none", "fixed", "random"):

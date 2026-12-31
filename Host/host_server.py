@@ -14,6 +14,7 @@ import asyncio
 import json
 import random
 import socket
+import sys
 import time
 import uuid
 from collections import deque
@@ -29,9 +30,14 @@ from fastapi.staticfiles import StaticFiles
 from config_store import ConfigStore
 from mt5_monitor import MT5HostMonitor
 
-BASE_DIR = Path(__file__).resolve().parent
-STATIC_DIR = BASE_DIR / "static"
-CONFIG_PATH = BASE_DIR / "host_config.json"
+APP_DIR = (
+    Path(sys.executable).resolve().parent
+    if getattr(sys, "frozen", False)
+    else Path(__file__).resolve().parent
+)
+BUNDLE_DIR = Path(getattr(sys, "_MEIPASS", APP_DIR))
+STATIC_DIR = BUNDLE_DIR / "static" if (BUNDLE_DIR / "static").exists() else APP_DIR / "static"
+CONFIG_PATH = APP_DIR / "host_config.json"
 
 
 def get_lan_ips() -> List[str]:
@@ -371,6 +377,16 @@ async def api_update_settings(payload: Dict[str, Any]):
 async def api_update_slave_config(slave_id: str, payload: Dict[str, Any]):
     cfg = host_app.store.update_slave_config(slave_id, payload)
     pushed = await host_app.push_config_to_slave(slave_id)
+    sl_desc = (
+        f"random {cfg['sl_min_points']}-{cfg['sl_max_points']}pt (bước {cfg['sl_step']})"
+        if cfg.get("sl_mode") == "random"
+        else f"{cfg['sl_points']}pt"
+    )
+    tp_desc = (
+        f"random {cfg['tp_min_points']}-{cfg['tp_max_points']}pt (bước {cfg['tp_step']})"
+        if cfg.get("tp_mode") == "random"
+        else f"{cfg['tp_points']}pt"
+    )
     delay_desc = (
         "không nghỉ"
         if cfg["delay_mode"] == "none"
@@ -381,7 +397,7 @@ async def api_update_slave_config(slave_id: str, payload: Dict[str, Any]):
     status_note = "đã đồng bộ xuống Slave" if pushed else "đã lưu (Slave đang offline)"
     await host_app.emit_log(
         "success",
-        f"Cấu hình [{cfg['name'] or slave_id}]: Lot={cfg['lot']}, SL={cfg['sl_points']}pt, TP={cfg['tp_points']}pt, Delay={delay_desc} ({status_note}).",
+        f"Cấu hình [{cfg['name'] or slave_id}]: Lot={cfg['lot']}, SL={sl_desc}, TP={tp_desc}, Delay={delay_desc} ({status_note}).",
     )
     await host_app.push_state_to_ui()
     return {"ok": True, "slave_id": slave_id, "config": cfg, "pushed": pushed}

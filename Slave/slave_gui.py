@@ -16,6 +16,7 @@ import argparse
 import asyncio
 import json
 import queue
+import sys
 import threading
 import time
 import tkinter as tk
@@ -26,9 +27,13 @@ from typing import Any, Dict, Optional
 import websockets
 
 from mt5_executor import MT5SlaveExecutor
-from slave_client import compute_delay_ms, load_saved_config, save_config
+from slave_client import compute_delay_ms, compute_sl_tp_points, format_points_desc, load_saved_config, save_config
 
-BASE_DIR = Path(__file__).resolve().parent
+BASE_DIR = (
+    Path(sys.executable).resolve().parent
+    if getattr(sys, "frozen", False)
+    else Path(__file__).resolve().parent
+)
 
 BG = "#0b0f14"
 PANEL = "#111822"
@@ -53,7 +58,7 @@ class SlaveGUI:
         self._worker_thread: Optional[threading.Thread] = None
         self._connected_flag = False
 
-        self.root.title("MT5 Copy Trade — Slave Client (Tkinter)")
+        self.root.title("MT5 Copy Trade — Slave Client (BEQ)")
         self.root.geometry("760x580")
         self.root.minsize(640, 480)
         self.root.configure(bg=BG)
@@ -96,7 +101,7 @@ class SlaveGUI:
 
         left = tk.Frame(hdr, bg=PANEL)
         left.pack(side="left", padx=12, pady=8)
-        tk.Label(left, text="MT5 Copy Trade — SLAVE", bg=PANEL, fg=TEXT, font=("Segoe UI", 13, "bold")).pack(anchor="w")
+        tk.Label(left, text="MT5 Copy Trade — SLAVE HUB (BEQ)", bg=PANEL, fg=TEXT, font=("Segoe UI", 13, "bold")).pack(anchor="w")
         self.lbl_acc = tk.Label(left, text="Chưa kết nối", bg=PANEL, fg=MUTED, font=("Consolas", 9))
         self.lbl_acc.pack(anchor="w")
 
@@ -293,8 +298,7 @@ class SlaveGUI:
                 await asyncio.sleep(delay_ms / 1000.0)
 
             lot = float(cfg.get("lot", 0.01))
-            sl_points = int(cfg.get("sl_points", 0))
-            tp_points = int(cfg.get("tp_points", 0))
+            sl_points, tp_points = compute_sl_tp_points(cfg)
             suffix = str(cfg.get("symbol_suffix", ""))
             deviation = int(cfg.get("deviation", 20))
             comment = str(cfg.get("comment", ""))
@@ -445,8 +449,8 @@ class SlaveGUI:
                         text=(
                             f"Copy: {'BẬT' if cfg.get('enabled', True) else 'TẮT'}   |   "
                             f"Lot: {cfg.get('lot', 0.01)}   |   "
-                            f"SL: {cfg.get('sl_points', 0)} pt   |   "
-                            f"TP: {cfg.get('tp_points', 0)} pt   |   "
+                            f"SL: {format_points_desc(cfg, 'sl')}   |   "
+                            f"TP: {format_points_desc(cfg, 'tp')}   |   "
                             f"Delay: {delay_txt}   |   "
                             f"Suffix: '{cfg.get('symbol_suffix', '')}'"
                         )

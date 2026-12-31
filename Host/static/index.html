@@ -648,10 +648,42 @@
       $("th-sim-act").style.display = isSim ? "table-cell" : "none";
     }
 
+    function updateModeGroupVisibility(row, modeSel, fixedWrap, randomWrap) {
+      const mode = row.querySelector(modeSel).value;
+      row.querySelector(fixedWrap).style.display = mode === "fixed" ? "inline-flex" : "none";
+      row.querySelector(randomWrap).style.display = mode === "random" ? "inline-flex" : "none";
+    }
+
     function updateDelayVisibility(row) {
-      const mode = row.querySelector(".f-delay-mode").value;
-      row.querySelector(".wrap-fixed").style.display = mode === "fixed" ? "inline-flex" : "none";
-      row.querySelector(".wrap-random").style.display = mode === "random" ? "inline-flex" : "none";
+      updateModeGroupVisibility(row, ".f-delay-mode", ".wrap-fixed", ".wrap-random");
+    }
+
+    function buildPointsCellHtml(c, kind, label) {
+      const mode = c[`${kind}_mode`] || "fixed";
+      const fixedVal = c[`${kind}_points`] ?? 0;
+      const minVal = c[`${kind}_min_points`] ?? 100;
+      const maxVal = c[`${kind}_max_points`] ?? 300;
+      const stepVal = c[`${kind}_step`] ?? 10;
+      return `
+          <td data-label="${label}">
+            <div class="delay-group">
+              <select class="f-${kind}-mode">
+                <option value="fixed" ${mode === "fixed" ? "selected" : ""}>Cố định</option>
+                <option value="random" ${mode === "random" ? "selected" : ""}>Ngẫu nhiên</option>
+              </select>
+              <span class="wrap-${kind}-fixed" style="display:${mode === "fixed" ? "inline-flex" : "none"}; align-items:center; gap:3px;">
+                <input type="number" class="in-ms f-${kind}" min="0" step="10" value="${fixedVal}" />
+                <span class="muted" style="font-size:11px;">pt</span>
+              </span>
+              <span class="wrap-${kind}-random" style="display:${mode === "random" ? "inline-flex" : "none"}; align-items:center; gap:3px;">
+                <input type="number" class="in-ms f-${kind}-min" min="0" step="10" value="${minVal}" title="Min (point)" />
+                <span class="muted">-</span>
+                <input type="number" class="in-ms f-${kind}-max" min="0" step="10" value="${maxVal}" title="Max (point)" />
+                <span class="muted" style="font-size:11px;">/</span>
+                <input type="number" class="in-ms f-${kind}-step" style="width:50px;" min="1" step="1" value="${stepVal}" title="Làm tròn (bước point)" />
+              </span>
+            </div>
+          </td>`;
     }
 
     function buildSlaveRowHtml(s) {
@@ -680,12 +712,8 @@
           <td data-label="Lot">
             <input type="number" class="in-num f-lot" step="0.01" min="0.01" value="${c.lot ?? 0.01}" />
           </td>
-          <td data-label="SL (point)">
-            <input type="number" class="in-num f-sl" step="10" min="0" value="${c.sl_points ?? 0}" />
-          </td>
-          <td data-label="TP (point)">
-            <input type="number" class="in-num f-tp" step="10" min="0" value="${c.tp_points ?? 0}" />
-          </td>
+          ${buildPointsCellHtml(c, "sl", "SL (point)")}
+          ${buildPointsCellHtml(c, "tp", "TP (point)")}
           <td data-label="Delay">
             <div class="delay-group">
               <select class="f-delay-mode">
@@ -795,8 +823,16 @@
         name: row.querySelector(".f-name").value.trim(),
         enabled: row.querySelector(".f-enabled").checked,
         lot: parseFloat(row.querySelector(".f-lot").value) || 0.01,
+        sl_mode: row.querySelector(".f-sl-mode").value,
         sl_points: parseInt(row.querySelector(".f-sl").value, 10) || 0,
+        sl_min_points: parseInt(row.querySelector(".f-sl-min").value, 10) || 0,
+        sl_max_points: parseInt(row.querySelector(".f-sl-max").value, 10) || 0,
+        sl_step: Math.max(1, parseInt(row.querySelector(".f-sl-step").value, 10) || 1),
+        tp_mode: row.querySelector(".f-tp-mode").value,
         tp_points: parseInt(row.querySelector(".f-tp").value, 10) || 0,
+        tp_min_points: parseInt(row.querySelector(".f-tp-min").value, 10) || 0,
+        tp_max_points: parseInt(row.querySelector(".f-tp-max").value, 10) || 0,
+        tp_step: Math.max(1, parseInt(row.querySelector(".f-tp-step").value, 10) || 1),
         delay_mode: row.querySelector(".f-delay-mode").value,
         delay_fixed_ms: parseInt(row.querySelector(".f-delay-fixed").value, 10) || 0,
         delay_min_ms: parseInt(row.querySelector(".f-delay-min").value, 10) || 0,
@@ -834,6 +870,12 @@
       if (!row) return;
       if (e.target.classList.contains("f-delay-mode")) {
         updateDelayVisibility(row);
+      }
+      if (e.target.classList.contains("f-sl-mode")) {
+        updateModeGroupVisibility(row, ".f-sl-mode", ".wrap-sl-fixed", ".wrap-sl-random");
+      }
+      if (e.target.classList.contains("f-tp-mode")) {
+        updateModeGroupVisibility(row, ".f-tp-mode", ".wrap-tp-fixed", ".wrap-tp-random");
       }
       if (e.target.classList.contains("f-enabled")) {
         const span = e.target.closest("label")?.querySelector("span");
